@@ -32,9 +32,20 @@ services:
       MONGO_URI: mongodb://mongo:27017/designverse
       FLOORPLAN_SERVICE_URL: http://floorplan:8001
       SUGGESTIONS_SERVICE_URL: http://suggestions:8002
+      # Floor-plan images (SCRUM-131), kept in the uploads-data volume
+      STORAGE_DRIVER: local
+      UPLOAD_DIR: /data/uploads
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      MAX_UPLOAD_MB: 15
+      # Temporary until auth (SCRUM-130) lands. Set DEV_AUTH=false on the public server.
+      DEV_AUTH: ${DEV_AUTH:-true}
+    volumes:
+      - uploads-data:/data/uploads
     depends_on:
       mongo:
         condition: service_healthy
+      floorplan:
+        condition: service_started
 
   floorplan:
     build:
@@ -59,3 +70,4 @@ services:
 
 volumes:
   mongo-data:
+  uploads-data:

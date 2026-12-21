@@ -56,6 +56,45 @@ Every error uses the same shape as the suggestions service contract:
 
 Planned: `pairings` (headset 6-character code, 10-minute expiry) in week 5.
 
+## Floor-plan upload (SCRUM-131)
+
+`POST /uploads/floorplan` (multipart/form-data)
+
+| Field | | |
+|---|---|---|
+| `image` | required | JPEG / PNG / WebP / HEIC, max 15 MB (`MAX_UPLOAD_MB`) |
+| `wallLengthM` | optional | length of one wall in metres, for real scale |
+| `projectId` | optional | existing floor-plan project; leave it out to create a new project |
+| `projectName` | optional | name of the new project |
+
+Flow: save the image in storage → save an `uploads` document → project `processing` → send the image to the floor-plan service `POST /floorplan` → save the Room Model in `rooms` → project `ready` (or `failed` with `error`).
+
+Response `201`:
+
+```json
+{
+  "project": { "id": "...", "status": "ready", "error": null, "...": "..." },
+  "upload":  { "_id": "...", "storageKey": "floorplans/2026/12/<uuid>.jpg", "url": "http://<host>:8000/files/floorplans/2026/12/<uuid>.jpg", "wallLengthM": 4.2, "...": "..." },
+  "room":    { "project": "...", "schemaVersion": "1.2.0", "model": { } }
+}
+```
+
+If the AI service fails, the response is still `201` with `project.status = "failed"`, `project.error` set and `room = null`; upload again with the same `projectId` to retry. Validation errors use the shared error format (`422 image_required`, `422 validation_error`, `413 file_too_large`, `415 unsupported_image`, `409 already_processing`).
+
+Other routes: `GET /uploads/:id` (upload metadata, owner only) and `GET /files/<storageKey>` (the image).
+
+Try it:
+
+```bash
+curl -F image=@plan.jpg -F wallLengthM=4.2 -F projectName="My flat" http://localhost:8000/uploads/floorplan
+```
+
+**Storage.** `STORAGE_DRIVER=local` writes to `UPLOAD_DIR` (in Docker: the `uploads-data` volume at `/data/uploads`). All storage code is in `src/storage/`; another driver (S3, Oracle Object Storage) can be added there without changing the routes. Set `PUBLIC_BASE_URL` on the server so image links use the public address.
+
+**Auth hook (SCRUM-130).** Upload routes use `requireUser` in `src/middleware/auth.js`, which only needs `req.user.id`. The auth middleware should set `req.user` before the routes. Until then, `DEV_AUTH=true` (the docker compose default) runs requests as a shared dev user, or as the user in the `X-User-Id` header. **Set `DEV_AUTH=false` on the public server.**
+
+Processing is synchronous for the MVP (the dummy answers in ~1.5 s). The background queue + job status endpoint is the sprint-4 task.
+
 ## Dummy floor-plan service
 
 `services/floorplan-dummy/` — `POST /floorplan` (multipart: `image`, optional `wallLengthM`) returns an example Room Model. Same request and response shape the real model service will use, so it can be swapped without changing the API.
@@ -64,5 +103,5 @@ Planned: `pairings` (headset 6-character code, 10-minute expiry) in week 5.
 
 - [x] Skeleton, health endpoint, error format, DB models (SCRUM-121)
 - [x] Dummy floor-plan service + Docker (SCRUM-122)
-- [ ] Image upload + connect to `/floorplan` (SCRUM-131)
+- [x] Image upload storage + connect to `/floorplan` + Docker Compose volume (SCRUM-131)
 - [ ] Auth + Projects + Rooms (SCRUM-130)
