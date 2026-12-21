@@ -1,0 +1,61 @@
+# DesignVerse backend stack. Run from the repository root:
+#   docker compose up -d --build
+# Check:
+#   curl http://localhost:8000/health   (API)
+#   curl http://localhost:8001/health   (dummy floor-plan service)
+#   curl http://localhost:8002/health   (design suggestions service)
+
+services:
+  mongo:
+    image: mongo:7            # multi-arch: amd64 + arm64
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    # Not published to the host on purpose; only the API talks to it.
+    # Uncomment to inspect locally with Compass:
+    # ports:
+    #   - "27017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: 8000
+      MONGO_URI: mongodb://mongo:27017/designverse
+      FLOORPLAN_SERVICE_URL: http://floorplan:8001
+      SUGGESTIONS_SERVICE_URL: http://suggestions:8002
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  floorplan:
+    build:
+      context: ./services/floorplan-dummy
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      PORT: 8001
+      # Set this to one of the example files in shared/room-model/
+      ROOM_MODEL_EXAMPLE: /shared/room-model/${ROOM_MODEL_EXAMPLE_FILE:-examples/floorplan.json}
+    volumes:
+      - ./shared:/shared:ro
+
+  suggestions:
+    build:
+      context: .
+      dockerfile: ai/suggestions/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+
+volumes:
+  mongo-data:
