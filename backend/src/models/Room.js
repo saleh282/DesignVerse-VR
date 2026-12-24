@@ -1,8 +1,7 @@
 import mongoose from 'mongoose';
 
 // Stores the Room Model JSON for a project (the contract in shared/room-model/).
-// The document itself is kept as-is (Mixed) and validated against the shared
-// schema before saving; the backend does not reshape it.
+// The document itself is kept as-is (Mixed); the backend does not reshape it.
 const roomSchema = new mongoose.Schema(
   {
     project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true, unique: true },

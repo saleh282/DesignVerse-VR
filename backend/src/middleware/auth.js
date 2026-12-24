@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { ApiError } from './error.js';
 import { User } from '../models/index.js';
@@ -25,6 +26,69 @@ async function devUser(req) {
     { $setOnInsert: { name: 'Dev User', email: DEV_EMAIL, passwordHash: '!dev-no-login' } },
     { upsert: true, new: true },
   );
+}
+
+// Authentication middleware
+export async function authenticateToken(req, res, next) {
+  try {
+    const authorization = req.get('authorization');
+
+    // No token: let the next middleware decide what to do.
+    if (!authorization) {
+      return next();
+    }
+
+    // Extract the token from "Bearer <token>".
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
+
+    if (!match) {
+      throw new ApiError(401, 'invalid_token', 'Invalid Authorization header');
+    }
+
+    const token = match[1];
+
+    if (!config.jwtSecret) {
+      throw new ApiError(
+        500,
+        'server_configuration_error',
+        'JWT_SECRET is not configured',
+      );
+    }
+
+    let decoded;
+
+    try {
+      decoded = jwt.verify(token, config.jwtSecret);
+    } catch {
+      throw new ApiError(401, 'invalid_token', 'Invalid or expired token');
+    }
+
+    // Our tokens must contain the user's ID in the "sub" claim.
+    if (!decoded || typeof decoded === 'string' || !decoded.sub) {
+      throw new ApiError(401, 'invalid_token', 'Invalid token payload');
+    }
+
+    if (!mongoose.isValidObjectId(decoded.sub)) {
+      throw new ApiError(401, 'invalid_token', 'Invalid user ID in token');
+    }
+
+    const user = await User.findById(decoded.sub);
+
+    if (!user) {
+      throw new ApiError(401, 'unauthorized', 'User no longer exists');
+    }
+
+    // Make the authenticated user available to routes and controllers.
+    req.user = {
+      id: user._id.toString(),
+      email: user.email,
+      role: user.role,
+    };
+
+    return next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function requireUser(req, res, next) {

@@ -7,6 +7,10 @@ export const config = {
   suggestionsServiceUrl: process.env.SUGGESTIONS_SERVICE_URL || 'http://localhost:8002',
   nodeEnv: process.env.NODE_ENV || 'development',
 
+  // Authentication
+  jwtSecret: process.env.JWT_SECRET,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+
   // Image storage (SCRUM-131). "local" = files on disk / a Docker volume.
   // Another driver (S3, Oracle Object Storage, ...) can be added in src/storage/.
   storageDriver: process.env.STORAGE_DRIVER || 'local',

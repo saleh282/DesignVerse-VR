@@ -4,7 +4,10 @@ import morgan from 'morgan';
 import healthRouter from './routes/health.js';
 import uploadsRouter from './routes/uploads.js';
 import filesRouter from './routes/files.js';
+import authRouter from './routes/auth.js';
+import projectsRouter from './routes/projects.js';
 import { notFound, errorHandler } from './middleware/error.js';
+import { authenticateToken } from './middleware/auth.js';
 
 export function createApp() {
   const app = express();
@@ -15,12 +18,13 @@ export function createApp() {
   app.use(morgan('dev'));
 
   app.use('/health', healthRouter);
+  app.use('/auth', authRouter);
 
-  // Auth (SCRUM-130): mount the auth router and the token middleware that sets
-  // req.user here. Upload routes already call requireUser (src/middleware/auth.js).
-  // app.use('/auth', authRouter);          // SCRUM-130
-  // app.use('/projects', projectsRouter);  // SCRUM-130
-  app.use('/uploads', uploadsRouter); // SCRUM-131
+  // Public endpoints are mounted above; authenticated routes get req.user here.
+  app.use(authenticateToken);
+
+  app.use('/projects', projectsRouter);
+  app.use('/uploads', uploadsRouter); 
   app.use('/files', filesRouter); // SCRUM-131: stored images
 
   app.use(notFound);

@@ -51,10 +51,32 @@ Every error uses the same shape as the suggestions service contract:
 |---|---|---|
 | `users` | name, email (unique), passwordHash, language (`ar`/`en`), role (`user`/`admin`), timestamps | Phase 2 adds company / designer / customer roles |
 | `projects` | owner → users, name, source, status, error, timestamps | `source`: `floorplan` (scenario 1), `empty_scan` (scenario 2), `furnished_scan` (scenario 3). `status`: `pending` → `processing` → `ready` / `failed` |
-| `rooms` | project → projects (unique), schemaVersion, model, timestamps | `model` is the Room Model JSON stored as-is, validated against `shared/room-model/` before saving |
+| `rooms` | project → projects (unique), schemaVersion, model, timestamps | One Room Model per project, stored as JSON. |
 | `uploads` | project → projects, owner → users, kind, storageKey, url, mimeType, sizeBytes, wallLengthM, timestamps | Floor-plan photos; `wallLengthM` is the wall length the user enters for real scale |
 
 Planned: `pairings` (headset 6-character code, 10-minute expiry) in week 5.
+
+## Projects API
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/projects` | Create a project |
+| GET | `/projects` | List projects |
+| GET | `/projects/:id` | Read a project |
+| PATCH | `/projects/:id` | Update the project name |
+| DELETE | `/projects/:id` | Delete a project and its associated room and uploads |
+
+Create a project with `{ "name": "Living Room", "source": "floorplan" }`. Supported sources are `floorplan`, `empty_scan`, and `furnished_scan`. Update the name with `{ "name": "Updated Living Room" }`.
+
+## Rooms
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/projects/:projectId/room` | Read the room model |
+| POST | `/projects/:projectId/room` | Create the room model |
+| PUT | `/projects/:projectId/room` | Replace its `schemaVersion` and `model` |
+
+POST and PUT accept `{ "schemaVersion": "1.0.0", "model": {} }`. The API currently checks the basic JSON shape. Each record holds the complete model supplied by the caller.
 
 ## Floor-plan upload (SCRUM-131)
 
@@ -105,3 +127,9 @@ Processing is synchronous for the MVP (the dummy answers in ~1.5 s). The backgro
 - [x] Dummy floor-plan service + Docker (SCRUM-122)
 - [x] Image upload storage + connect to `/floorplan` + Docker Compose volume (SCRUM-131)
 - [ ] Auth + Projects + Rooms (SCRUM-130)
+
+## Future Plan
+
+- Review authentication requirements for Projects and Rooms with the backend team.
+- Confirm user access requirements for project and room data.
+- Document the agreed behavior before the next release.
